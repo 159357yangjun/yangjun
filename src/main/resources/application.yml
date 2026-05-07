@@ -1,0 +1,32 @@
+# 服务端配置
+server:
+  # 项目启动端口号
+  port: 8080
+
+# Spring 核心配置
+spring:
+
+  # 数据库连接配置
+  datasource:
+    # MySQL 数据库地址：本地3306 / 库名testdb / 编码UTF-8 / 时区东八区
+    url: jdbc:mysql://localhost:3306/testdb?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8
+    # 数据库用户名
+    username: root
+    # 数据库密码
+    password: 123456
+    # MySQL驱动类（新版固定写法）
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # JPA/Hibernate 配置
+  jpa:
+    hibernate:
+      # 自动更新表结构：实体类改了，数据库表自动同步
+      ddl-auto: update
+    # 控制台打印执行的SQL语句，方便调试
+    show-sql: true
+
+# DeepSeek AI 配置
+deepseek:
+  api-key: sk-036b1a2ff75349eb936f47b5e6aecf83
+  model: deepseek-v4-flash
+  url: https://api.deepseek.com/chat/completions
