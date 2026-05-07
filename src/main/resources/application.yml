@@ -1,0 +1,24 @@
+# 服务端配置
+server:
+  # 项目启动端口号
+  port: 8080
+
+# Spring 核心配置
+spring:
+  # 数据库连接配置
+  datasource:
+    url: jdbc:mysql://localhost:3306/testdb?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  # JPA/Hibernate 配置
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+# DeepSeek AI 配置
+deepseek:
+  api-key: sk-036b1a2ff75349eb936f47b5e6aecf83
+  model: deepseek-v4-flash
+  url: https://api.deepseek.com/chat/completions
