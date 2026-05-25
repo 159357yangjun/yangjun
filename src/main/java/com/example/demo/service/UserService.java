@@ -1,121 +1,53 @@
 package com.example.demo.service;
-//写主要业务判断逻辑
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.demo.common.exception.BusinessException;
+import com.example.demo.dto.LoginDTO;
 import com.example.demo.entity.User;
-import com.example.demo.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.example.demo.mapper.UserMapper;
+import com.example.demo.security.JwtUtil;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.example.demo.vo.LoginVO;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import java.util.Random;
 
 @Service
-public class UserService {
+public class UserService extends ServiceImpl<UserMapper, User> {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
 
-    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-
-
-    public User postUserByNameAndPhoneAndCaptcha(String name, String phone, String captcha) {
-        boolean isPhone = phone.matches("^1[3-9]\\d{9}$");
-        //生成验证码
-        Random random = new Random();
-        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 6; i++) {
-            sb.append(chars.charAt(random.nextInt(chars.length())));
-        }
-        captcha = sb.toString();
-        //时间
-        long time = System.currentTimeMillis() + 5 * 60 * 1000L;
-
-        User existingUser;
-        if (isPhone) {
-            existingUser = userRepository.findUserByPhone(phone);
-        } else {
-            existingUser = userRepository.findUserByName(name);
-        }
-
-        if (existingUser == null) {
-            existingUser = new User();
-        }
-
-        existingUser.setName(name);
-        existingUser.setPhone(phone);
-
-        existingUser.setCaptcha(captcha);
-        existingUser.setExpire_time(time);
-        return userRepository.save(existingUser);
+    public UserService(PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
     }
 
-    // ===================== 登录 =====================
-    public User postUserByNameAndPasswordAndCaptchaAndExpire_time(String name, String password, String captcha, long expireTime) {
-        User user;
-        boolean isPhone = name.matches("^1[3-9]\\d{9}$");
-
-        if (isPhone) {
-            user = userRepository.findUserByPhoneAndCaptcha(name, captcha);  // 【修复】去掉多余参数
-        } else {
-            user = userRepository.findUserByNameAndCaptcha(name, captcha);  // 【修复】去掉多余参数
+    public LoginVO login(LoginDTO dto) {
+        User user = getOne(new LambdaQueryWrapper<User>().eq(User::getUsername, dto.getUsername()));
+        if (user == null || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
+            throw new BusinessException(401, "用户名或密码错误");
         }
-
-        if (user == null) {
-            return null;
-        }
-
-        long currentTime = System.currentTimeMillis();
-        if (currentTime > user.getExpire_time()) {
-            return null;
-        }
-
-        boolean passwordCorrect = encoder.matches(password, user.getPassword());
-
-        if (passwordCorrect) {
-            user.setCaptcha(null);
-            user.setExpire_time(0);
-            userRepository.save(user);
-        }
-        String encryptPwd = encoder.encode(password);//加密密码
-        user.setName(name);
-        user.setPassword(encryptPwd);
-        user.setCaptcha(null);
-        user.setExpire_time(0);
-
-        return passwordCorrect ? user : null;
+        String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole());
+        LoginVO vo = new LoginVO();
+        vo.setToken(token);
+        vo.setUser(user);
+        return vo;
     }
 
-//注册
-    public User postUserByNameAndPasswordAndCaptchaAndPhoneAndExpire_time(String name, String password, String captcha, String phone) {
-        // 【修复】只拦截已设置密码的已注册用户，允许验证码创建的未完成用户继续注册
-        User existing = userRepository.findUserByName(name);
-        if (existing != null && existing.getPassword() != null) {
-            return null;
+    public User register(User user) {
+        User existing = getOne(new LambdaQueryWrapper<User>().eq(User::getUsername, user.getUsername()));
+        if (existing != null) {
+            throw new BusinessException("用户名已存在");
         }
-//判断格式
-        boolean isPhoneValid = phone.matches("^1[3-9]\\d{9}$");
-        boolean isPasswordValid = password.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)[A-Za-z\\d]{8,}$");
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        if (user.getRole() == null) user.setRole("EMPLOYEE");
+        save(user);
+        return getOne(new LambdaQueryWrapper<User>().eq(User::getUsername, user.getUsername()));
+    }
 
-        if (!isPhoneValid || !isPasswordValid) {
-            return null;
-        }
-//对象创建
-        User user = userRepository.findUserByPhoneAndCaptcha(phone, captcha);  // 【修复】去掉多余参数
-
-        if (user == null) {
-            return null;
-        }
-
-        long currentTime = System.currentTimeMillis();
-        if (currentTime > user.getExpire_time()) {
-            return null;
-        }
-
-        String encryptPwd = encoder.encode(password);//加密密码
-        user.setName(name);
-        user.setPassword(encryptPwd);
-        user.setCaptcha(null);
-        user.setExpire_time(0);
-
-        return userRepository.save(user);
+    public User findById(Long id) {
+        User user = getById(id);
+        if (user == null) throw new BusinessException("用户不存在");
+        return user;
     }
 }
