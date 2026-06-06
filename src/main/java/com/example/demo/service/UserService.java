@@ -40,7 +40,7 @@ public class UserService extends ServiceImpl<UserMapper, User> {
             throw new BusinessException("用户名已存在");
         }
         user.setPassword(passwordEncoder.encode(user.getPassword()));
-        if (user.getRole() == null) user.setRole("EMPLOYEE");
+        user.setRole("EMPLOYEE");
         save(user);
         return getOne(new LambdaQueryWrapper<User>().eq(User::getUsername, user.getUsername()));
     }

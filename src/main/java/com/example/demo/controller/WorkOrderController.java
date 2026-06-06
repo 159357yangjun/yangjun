@@ -51,15 +51,20 @@ public class WorkOrderController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long creatorId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int pageSize) {
-        return Result.success(workOrderService.listOrders(type, status, creatorId, page, pageSize));
+            @RequestParam(defaultValue = "10") int pageSize,
+            HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        String role = (String) request.getAttribute("role");
+        return Result.success(workOrderService.listOrders(type, status, creatorId, page, pageSize, userId, role));
     }
 
     @GetMapping("/{id}")
     @RequireLogin
     @Operation(summary = "查询工单详情")
-    public Result<WorkOrder> detail(@PathVariable Long id) {
-        return Result.success(workOrderService.findById(id));
+    public Result<WorkOrder> detail(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        String role = (String) request.getAttribute("role");
+        return Result.success(workOrderService.findById(id, userId, role));
     }
 
     @PutMapping("/{id}")
@@ -67,9 +72,10 @@ public class WorkOrderController {
     @Operation(summary = "更新工单")
     public Result<WorkOrder> update(@PathVariable Long id, @RequestBody WorkOrder order, HttpServletRequest request) {
         order.setId(id);
-        WorkOrder updated = workOrderService.updateOrder(order);
         Long userId = (Long) request.getAttribute("userId");
         String username = (String) request.getAttribute("username");
+        String role = (String) request.getAttribute("role");
+        WorkOrder updated = workOrderService.updateOrder(order, userId, role);
         operationLogService.log(userId, username, "UPDATE_ORDER", "工单", "更新工单: " + id, request.getRemoteAddr());
         return Result.success(updated);
     }
@@ -78,9 +84,10 @@ public class WorkOrderController {
     @RequireLogin
     @Operation(summary = "删除工单")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
-        workOrderService.deleteOrder(id);
         Long userId = (Long) request.getAttribute("userId");
         String username = (String) request.getAttribute("username");
+        String role = (String) request.getAttribute("role");
+        workOrderService.deleteOrder(id, userId, role);
         operationLogService.log(userId, username, "DELETE_ORDER", "工单", "删除工单: " + id, request.getRemoteAddr());
         return Result.success();
     }
@@ -89,9 +96,10 @@ public class WorkOrderController {
     @RequireLogin
     @Operation(summary = "提交审核")
     public Result<Void> review(@PathVariable Long id, HttpServletRequest request) {
-        workOrderService.reviewOrder(id);
         Long userId = (Long) request.getAttribute("userId");
         String username = (String) request.getAttribute("username");
+        String role = (String) request.getAttribute("role");
+        workOrderService.reviewOrder(id, userId, role);
         operationLogService.log(userId, username, "REVIEW_ORDER", "工单", "提交审核工单: " + id, request.getRemoteAddr());
         return Result.success();
     }
@@ -100,9 +108,10 @@ public class WorkOrderController {
     @RequireLogin
     @Operation(summary = "重新提交")
     public Result<Void> resubmit(@PathVariable Long id, HttpServletRequest request) {
-        workOrderService.resubmitOrder(id);
         Long userId = (Long) request.getAttribute("userId");
         String username = (String) request.getAttribute("username");
+        String role = (String) request.getAttribute("role");
+        workOrderService.resubmitOrder(id, userId, role);
         operationLogService.log(userId, username, "RESUBMIT_ORDER", "工单", "重新提交工单: " + id, request.getRemoteAddr());
         return Result.success();
     }

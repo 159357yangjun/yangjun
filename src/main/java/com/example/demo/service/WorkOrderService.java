@@ -24,6 +24,21 @@ public class WorkOrderService extends ServiceImpl<WorkOrderMapper, WorkOrder> {
         return baseMapper.findDetailById(order.getId());
     }
 
+    private void checkAccess(WorkOrder order, Long userId, String role) {
+        if (!"ADMIN".equals(role) && !"AUDITOR".equals(role) && !order.getCreatorId().equals(userId)) {
+            throw new BusinessException(403, "权限不足，无法操作此工单");
+        }
+    }
+
+    public WorkOrder findById(Long id, Long userId, String role) {
+        WorkOrder order = baseMapper.findDetailById(id);
+        if (order == null) {
+            throw new BusinessException("工单不存在");
+        }
+        checkAccess(order, userId, role);
+        return order;
+    }
+
     public WorkOrder findById(Long id) {
         WorkOrder order = baseMapper.findDetailById(id);
         if (order == null) {
@@ -32,23 +47,32 @@ public class WorkOrderService extends ServiceImpl<WorkOrderMapper, WorkOrder> {
         return order;
     }
 
-    public PageResult<WorkOrder> listOrders(String type, String status, Long creatorId, int page, int pageSize) {
+    public PageResult<WorkOrder> listOrders(String type, String status, Long creatorId, int page, int pageSize, Long currentUserId, String role) {
         Page<WorkOrder> pageParam = new Page<>(page, pageSize);
+        // If not admin/auditor, only show own orders
+        if (!"ADMIN".equals(role) && !"AUDITOR".equals(role)) {
+            creatorId = currentUserId;
+        }
         IPage<WorkOrder> result = baseMapper.selectPageWithNames(pageParam, type, status, creatorId);
         return new PageResult<>(result.getRecords(), result.getTotal(), page, pageSize);
     }
 
-    public WorkOrder updateOrder(WorkOrder order) {
+    public WorkOrder updateOrder(WorkOrder order, Long userId, String role) {
+        WorkOrder existing = getById(order.getId());
+        checkAccess(existing, userId, role);
         updateById(order);
         return baseMapper.findDetailById(order.getId());
     }
 
-    public void deleteOrder(Long id) {
+    public void deleteOrder(Long id, Long userId, String role) {
+        WorkOrder existing = getById(id);
+        checkAccess(existing, userId, role);
         removeById(id);
     }
 
-    public void reviewOrder(Long id) {
+    public void reviewOrder(Long id, Long userId, String role) {
         WorkOrder order = getById(id);
+        checkAccess(order, userId, role);
         OrderStateFactory.getState(order.getStatus()).review(order);
         updateById(order);
     }
@@ -67,8 +91,9 @@ public class WorkOrderService extends ServiceImpl<WorkOrderMapper, WorkOrder> {
         updateById(order);
     }
 
-    public void resubmitOrder(Long id) {
+    public void resubmitOrder(Long id, Long userId, String role) {
         WorkOrder order = getById(id);
+        checkAccess(order, userId, role);
         OrderStateFactory.getState(order.getStatus()).submit(order);
         updateById(order);
     }
